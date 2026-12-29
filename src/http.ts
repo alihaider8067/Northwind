@@ -6,8 +6,13 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { provider, loginRouter } from "./auth.js";
 import { createServer } from "./tools.js";
 
-const port = Number(process.env.PORT) || 3000;
-const base = new URL(process.env.BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`);
+const baseUrl =
+  process.env.BASE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "http://localhost:3000");
+
+const base = new URL(baseUrl);
 const mcpUrl = new URL("/mcp", base);
 
 const app = express();
@@ -29,4 +34,4 @@ app.post("/mcp", auth, express.json(), async (req, res) => {
 });
 app.all("/mcp", auth, (_req, res) => { res.status(405).end(); });
 
-app.listen(port, () => console.log(`MCP server: ${mcpUrl.href}`));
+export default app;
