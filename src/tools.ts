@@ -20,7 +20,7 @@ async function guardQuestion(question: string, history: string[]) {
     return toolError("Blocked: this request is outside the Northwind database scope.");
   } catch (error) {
     console.error("Question classification failed:", error instanceof Error ? error.message : error);
-    return toolError("Blocked: the request could not be checked.");
+    return toolError("Question check unavailable. Verify LLM_BASE_URL, LLM_API_KEY, and LLM_MODEL in Vercel, then check the function logs.");
   }
 }
 
@@ -41,8 +41,8 @@ server.tool(
     try {
       if (await isRelated(question, history)) text = "ALLOWED. Answer using only the northwind tools.";
     } catch (e) {
-      console.error((e as Error).message);
-      text = "CHECK FAILED. Do not answer. Say the question could not be checked.";
+      console.error("Question classification failed:", e instanceof Error ? e.message : e);
+      text = "CHECK FAILED: the question-check service is unavailable. Verify LLM_BASE_URL, LLM_API_KEY, and LLM_MODEL in Vercel, then check the function logs.";
     }
     return { content: [{ type: "text" as const, text }] };
   }
@@ -72,7 +72,7 @@ server.tool("run_select", "Read any database data with one SELECT query (max 200
       const r = await db.query(`SELECT * FROM (${sql.trim().replace(/;$/, "")}\n) q LIMIT 200 OFFSET $1`, [offset]);
       return reply(r.rows);
     } catch (e) {
-      return reply({ error: (e as Error).message });
+      return toolError((e as Error).message);
     } finally {
       await db.query("ROLLBACK");
       db.release();
@@ -157,7 +157,7 @@ server.tool("create_order", "Create a one-product order and reduce stock. Confir
       return reply({ order_id, total: Number((p.unit_price * quantity).toFixed(2)) });
     } catch (e) {
       await db.query("ROLLBACK");
-      return reply({ error: (e as Error).message });
+      return toolError((e as Error).message);
     } finally {
       db.release();
     }

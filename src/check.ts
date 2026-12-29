@@ -3,7 +3,17 @@ import "./env.js";
 const { LLM_BASE_URL, LLM_API_KEY, LLM_MODEL } = process.env;
 
 export async function isRelated(question: string, history: string[] = []): Promise<boolean> {
-  const send = () => fetch(`${LLM_BASE_URL}/chat/completions`, {
+  if (!LLM_BASE_URL || !LLM_API_KEY || !LLM_MODEL) {
+    const missing = [
+      !LLM_BASE_URL && "LLM_BASE_URL",
+      !LLM_API_KEY && "LLM_API_KEY",
+      !LLM_MODEL && "LLM_MODEL",
+    ].filter((name): name is string => Boolean(name));
+    throw new Error(`Missing classifier environment variables: ${missing.join(", ")}`);
+  }
+
+  const endpoint = `${LLM_BASE_URL.replace(/\/+$/, "")}/chat/completions`;
+  const send = () => fetch(endpoint, {
     method: "POST",
     signal: AbortSignal.timeout(10_000),
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${LLM_API_KEY}` },
@@ -29,6 +39,10 @@ export async function isRelated(question: string, history: string[] = []): Promi
     res = await send();
   }
   if (!res.ok) throw new Error(`Check failed: HTTP ${res.status} ${await res.text()}`);
-  const data: any = await res.json();
-  return /^\s*yes\b/i.test(data.choices[0].message.content ?? "");
+  const data = await res.json() as {
+    choices?: Array<{ message?: { content?: unknown } }>;
+  };
+  const content = data.choices?.[0]?.message?.content;
+  if (typeof content !== "string") throw new Error("Classifier returned an invalid response");
+  return /^\s*yes\b/i.test(content);
 }
